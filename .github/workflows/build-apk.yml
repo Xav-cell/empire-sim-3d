@@ -1,0 +1,132 @@
+name: Build Native Android APK (500+ MB Multi-Biome)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      min_apk_mb:
+        description: "Minimum verified APK size in MB"
+        required: false
+        default: "500"
+      tex_res:
+        description: "Poly Haven PBR texture resolution (1k or 2k)"
+        required: false
+        default: "2k"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      GODOT_VERSION: "4.7.2-stable"
+      GODOT_TEMPLATES_DIR: "4.7.2.stable"
+      GODOT_SETTINGS_FILE: "editor_settings-4.7.tres"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on runner (preserve room for 500+ MB pack)
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk || true
+          df -h
+
+      - name: Cache Godot 4.7.2 binary & export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-templates-v1
+
+      - name: Install Godot 4.7.2 headless & export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
+          curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64 ~/.local/bin/godot
+          chmod +x ~/.local/bin/godot
+          rm -rf /tmp/godot.zip /tmp/godot_bin
+
+          curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/tpl_extract
+          mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}/
+          rm -rf /tmp/templates.tpz /tmp/tpl_extract
+
+      - name: Cache 500+ MB CC0 Multi-Biome Asset Pack
+        id: cache-assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/downloaded
+            assets/audio/generated
+          key: empiresim-cc0-assets-${{ inputs.tex_res || '2k' }}-v1
+
+      - name: Fetch 500+ MB Real CC0 Multi-Biome Assets (Poly Haven API)
+        if: steps.cache-assets.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/fetch_assets.py --out assets/downloaded --target-mb 540 --textures-per-biome 20 --hdris-per-biome 4 --models 45 --tex-res "${{ inputs.tex_res || '2k' }}" --hdri-res 2k --workers 10
+          python3 scripts/generate_audio_bank.py --out assets/audio/generated --ambience-sec 28
+
+      - name: Configure Godot Android SDK & JDK 17 (Ubuntu 26.04 Java 25 trap fix)
+        run: |
+          mkdir -p ~/.config/godot
+          JAVA17="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          echo "Using JAVA17=$JAVA17 and ANDROID_HOME=$ANDROID_HOME"
+          cat > ~/.config/godot/${{ env.GODOT_SETTINGS_FILE }} <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA17}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/android/dev.keystore"
+          export/android/debug_keystore_user = "empiresim_dev"
+          export/android/debug_keystore_pass = "empiresim2026"
+          EOF
+
+      - name: Auto-increment Android versionCode for safe in-place APK upgrades
+        run: |
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          grep "version/code" export_presets.cfg
+
+      - name: Import project resources & export signed arm64-v8a APK
+        run: |
+          mkdir -p build
+          ~/.local/bin/godot --headless --import --quit || true
+          ~/.local/bin/godot --headless --export-release "Android" "build/EmpireSim3D.apk"
+
+      - name: Verify APK signature (apksigner) & >= 500 MB size gate
+        run: |
+          test -f build/EmpireSim3D.apk
+          APK_BYTES=$(stat -c%s build/EmpireSim3D.apk)
+          APK_MB=$((APK_BYTES / 1024 / 1024))
+          MIN_MB="${{ inputs.min_apk_mb || '500' }}"
+          echo "Compiled APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
+          if [ "$APK_MB" -lt "$MIN_MB" ]; then
+            echo "ERROR: APK size ${APK_MB} MB is below required minimum ${MIN_MB} MB!"
+            exit 1
+          fi
+          if [ "$APK_MB" -gt 1900 ]; then
+            echo "ERROR: APK size ${APK_MB} MB exceeds safe 1.9 GB Godot PCK / GitHub Release cap!"
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs build/EmpireSim3D.apk
+
+      - name: Publish Signed APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v0.1.${{ github.run_number }}-block1"
+          name: "Empire Sim 3D — Block 1 Build #${{ github.run_number }}"
+          body: |
+            Native `arm64-v8a` Android APK built with Godot 4.7.2 (`gl_compatibility` GLES3).
+            Includes 8-Biome Chunk Streamer, 500+ MB CC0 Poly Haven PBR/HDRI/3D + Audio Pack, and Business #1 (Corner Grocery / Supermarket).
+          files: build/EmpireSim3D.apk

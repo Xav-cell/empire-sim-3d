@@ -1,0 +1,10 @@
+.godot/
+build/
+assets/downloaded/
+assets/audio/generated/
+*.import
+*.apk
+*.aab
+*.idsig
+__pycache__/
+*.pyc
