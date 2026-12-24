@@ -91,11 +91,14 @@ jobs:
           export/android/debug_keystore_user = "empiresim_dev"
           export/android/debug_keystore_pass = "empiresim2026"
           EOF
+          cp ~/.config/godot/${{ env.GODOT_SETTINGS_FILE }} ~/.config/godot/editor_settings-4.tres
 
       - name: Auto-increment Android versionCode for safe in-place APK upgrades
         run: |
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          grep "version/code" export_presets.cfg
+          sed -i "s|^keystore/debug=.*|keystore/debug=\"${GITHUB_WORKSPACE}/android/dev.keystore\"|" export_presets.cfg
+          sed -i "s|^keystore/release=.*|keystore/release=\"${GITHUB_WORKSPACE}/android/dev.keystore\"|" export_presets.cfg
+          grep -E "^(version/code|keystore/)" export_presets.cfg
 
       - name: Import project resources & export signed arm64-v8a APK
         run: |
@@ -124,8 +127,8 @@ jobs:
       - name: Publish Signed APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v0.1.${{ github.run_number }}-block1"
-          name: "Empire Sim 3D — Block 1 Build #${{ github.run_number }}"
+          tag_name: "v1.0.${{ github.run_number }}"
+          name: "Empire Sim 3D v1.0.${{ github.run_number }}"
           body: |
             Native `arm64-v8a` Android APK built with Godot 4.7.2 (`gl_compatibility` GLES3).
             Includes 8-Biome Chunk Streamer, 500+ MB CC0 Poly Haven PBR/HDRI/3D + Audio Pack, and Business #1 (Corner Grocery / Supermarket).
