@@ -12,7 +12,7 @@ on:
       tex_res:
         description: "Poly Haven PBR texture resolution (1k or 2k)"
         required: false
-        default: "2k"
+        default: "1k"
 
 permissions:
   contents: write
@@ -67,12 +67,12 @@ jobs:
           path: |
             assets/downloaded
             assets/audio/generated
-          key: empiresim-cc0-assets-${{ inputs.tex_res || '2k' }}-v2
+          key: empiresim-cc0-assets-${{ inputs.tex_res || '1k' }}-v3
 
       - name: Fetch Expanded Real CC0 Multi-Biome Assets (Poly Haven API)
         if: steps.cache-assets.outputs.cache-hit != 'true'
         run: |
-          python3 scripts/fetch_assets.py --out assets/downloaded --target-mb 750 --textures-per-biome 35 --hdris-per-biome 8 --models 80 --tex-res "${{ inputs.tex_res || '2k' }}" --hdri-res 2k --workers 12
+          python3 scripts/fetch_assets.py --out assets/downloaded --target-mb 550 --textures-per-biome 20 --hdris-per-biome 4 --models 40 --tex-res "${{ inputs.tex_res || '1k' }}" --hdri-res 1k --workers 12
           python3 scripts/generate_audio_bank.py --out assets/audio/generated --ambience-sec 90
           du -sh assets/downloaded assets/audio/generated
 
