@@ -1,4 +1,4 @@
-name: Build Native Android APK (500+ MB Multi-Biome)
+name: Build Native Android APK (v4.0 Real 3D Graphics + 500+ MB)
 
 on:
   push:
@@ -60,7 +60,20 @@ jobs:
           mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}/
           rm -rf /tmp/templates.tpz /tmp/tpl_extract
 
-      - name: Cache 500+ MB CC0 Multi-Biome Asset Pack (v2 Expanded)
+      - name: Cache Real CC0 3D GLB Kits (KayKit + Kenney)
+        id: cache-kits
+        uses: actions/cache@v4
+        with:
+          path: assets/kits
+          key: empiresim-3d-kits-v2
+
+      - name: Fetch Real CC0 3D Model Kits (Buildings, Cars, Characters, Shelves, Food)
+        if: steps.cache-kits.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/fetch_3d_kits.py
+          du -sh assets/kits
+
+      - name: Cache 500+ MB CC0 Multi-Biome PBR & Audio Pack
         id: cache-assets
         uses: actions/cache@v4
         with:
@@ -69,7 +82,7 @@ jobs:
             assets/audio/generated
           key: empiresim-cc0-assets-${{ inputs.tex_res || '1k' }}-v3
 
-      - name: Fetch Expanded Real CC0 Multi-Biome Assets (Poly Haven API)
+      - name: Fetch CC0 Multi-Biome PBR, HDRI & Audio Pack
         if: steps.cache-assets.outputs.cache-hit != 'true'
         run: |
           python3 scripts/fetch_assets.py --out assets/downloaded --target-mb 550 --textures-per-biome 20 --hdris-per-biome 4 --models 40 --tex-res "${{ inputs.tex_res || '1k' }}" --hdri-res 1k --workers 12
@@ -94,9 +107,11 @@ jobs:
 
       - name: Configure export_presets.cfg for CI release signing
         run: |
-          sed -i "s/^version\\/code=.*/version\\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s|^keystore/debug=.*|keystore/debug=\"${GITHUB_WORKSPACE}/android/dev.keystore\"|" export_presets.cfg
-          sed -i "s|^keystore/release=.*|keystore/release=\"${GITHUB_WORKSPACE}/android/dev.keystore\"|" export_presets.cfg
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i 's|^version/name=.*|version/name="2.0.0"|' export_presets.cfg
+          sed -i 's|^include_filter=.*|include_filter="*.json"|' export_presets.cfg
+          sed -i "s|^keystore/debug=.*|keystore/debug="${GITHUB_WORKSPACE}/android/dev.keystore"|" export_presets.cfg
+          sed -i "s|^keystore/release=.*|keystore/release="${GITHUB_WORKSPACE}/android/dev.keystore"|" export_presets.cfg
           sed -i 's|^gradle_build/min_sdk=.*|gradle_build/min_sdk=""|' export_presets.cfg
           sed -i 's|^gradle_build/target_sdk=.*|gradle_build/target_sdk=""|' export_presets.cfg
 
@@ -111,19 +126,14 @@ jobs:
         run: |
           BT_DIR="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)")"
           "$BT_DIR/zipalign" -f -p 4 build/EmpireSim3D_raw.apk build/EmpireSim3D.apk
-          "$BT_DIR/apksigner" sign \
-            --ks "${GITHUB_WORKSPACE}/android/dev.keystore" \
-            --ks-key-alias empiresim_dev \
-            --ks-pass pass:empiresim2026 \
-            --key-pass pass:empiresim2026 \
-            build/EmpireSim3D.apk
+          "$BT_DIR/apksigner" sign             --ks "${GITHUB_WORKSPACE}/android/dev.keystore"             --ks-key-alias empiresim_dev             --ks-pass pass:empiresim2026             --key-pass pass:empiresim2026             build/EmpireSim3D.apk
           rm -f build/EmpireSim3D_raw.apk
           "$BT_DIR/apksigner" verify --print-certs build/EmpireSim3D.apk
 
           APK_BYTES=$(stat -c%s build/EmpireSim3D.apk)
           APK_MB=$((APK_BYTES / 1024 / 1024))
           MIN_MB="${{ inputs.min_apk_mb || '500' }}"
-          echo "Compiled & Signed APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
+          echo "Compiled & Signed v4.0 APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
           if [ "$APK_MB" -lt "$MIN_MB" ]; then
             echo "ERROR: APK size ${APK_MB} MB is below required minimum ${MIN_MB} MB!"
             exit 1
@@ -133,12 +143,15 @@ jobs:
             exit 1
           fi
 
-      - name: Publish Signed APK to GitHub Releases
+      - name: Publish Signed v4.0 APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v1.0.${{ github.run_number }}"
-          name: "Empire Sim 3D v1.0.${{ github.run_number }}"
+          tag_name: "v4.0.${{ github.run_number }}"
+          name: "Empire Sim 3D v4.0.${{ github.run_number }} (Real 3D Graphics & Walk-In Store)"
           body: |
-            Native `arm64-v8a` Android APK built with Godot 4.7.2 (`gl_compatibility` GLES3).
-            Includes all 8 biomes, all 16 distinct businesses, 500+ MB CC0 Poly Haven PBR/HDRI/3D + Audio Pack, and verified persistent keystore signature.
+            v4.0 Visual & Gameplay Overhaul:
+            - Real CC0 3D KayKit City Buildings, Roads, Streetlamps, Cars & 3D Characters (zero cubes/capsules)
+            - Walk-In Glass Storefront Supermarket with physical crate carrying, 3D shelf stocking & customer checkout scanning
+            - Poly Haven 1K PBR materials + 1K HDRI PanoramaSky + ACES Filmic lighting
+            - Custom dark-glass mobile HUD with visible virtual joystick, dynamic crosshair & floating cash popups
           files: build/EmpireSim3D.apk

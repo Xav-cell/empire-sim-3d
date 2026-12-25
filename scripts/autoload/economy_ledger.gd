@@ -1,14 +1,26 @@
 extends Node
-## int64 cent-precision financial ledger and 16-business empire registry.
+## int64 cent-precision financial ledger, 16-business empire registry, HR, loans, and vehicle fleet.
 
 signal cash_changed(new_cents: int, delta_cents: int, reason: String)
 signal business_unlocked(biz_id: String)
+signal business_changed(biz_id: String)
+signal vehicle_unlocked(veh_id: String)
 
 var cash_cents: int = 850000 # $8,500.00 starter capital
 var total_revenue_cents: int = 0
 var total_expenses_cents: int = 0
+var loan_balance_cents: int = 0
 var credit_score: int = 640
 var owned_businesses: Dictionary = {}
+var owned_vehicles: Array = ["delivery_wagon"]
+var active_vehicle_id: String = "delivery_wagon"
+
+const VEHICLE_CATALOG: Array[Dictionary] = [
+	{"id": "delivery_wagon", "name": "Starter Delivery Wagon", "model_key": "car_stationwagon", "cost_cents": 0, "speed": 20.0, "capacity": 8},
+	{"id": "city_hatch", "name": "Urban Courier Hatch", "model_key": "car_hatchback", "cost_cents": 1200000, "speed": 25.0, "capacity": 12},
+	{"id": "exec_sedan", "name": "Executive Metro Sedan", "model_key": "car_sedan", "cost_cents": 2800000, "speed": 31.0, "capacity": 16},
+	{"id": "armored_unit", "name": "Armored Interceptor", "model_key": "car_police", "cost_cents": 6500000, "speed": 36.0, "capacity": 28}
+]
 
 # 16 Distinct Businesses mapped across all 8 open-world biomes
 const BUSINESS_CATALOG: Array[Dictionary] = [
@@ -56,6 +68,98 @@ func spend_cash(amount_cents: int, reason: String = "Expense") -> bool:
 	cash_changed.emit(cash_cents, -amount_cents, reason)
 	return true
 
+func get_net_worth_cents() -> int:
+	var worth: int = cash_cents - loan_balance_cents
+	for biz_id in owned_businesses.keys():
+		var entry: Dictionary = get_catalog_entry(biz_id)
+		var st: Dictionary = owned_businesses[biz_id]
+		var tier: int = int(st.get("tier", 1))
+		worth += int(entry.get("cost_cents", 500000)) + (tier - 1) * 450000
+	return worth
+
+func take_loan(amount_cents: int) -> bool:
+	var max_credit: int = 15000000
+	if amount_cents <= 0 or loan_balance_cents + amount_cents > max_credit:
+		return false
+	loan_balance_cents += amount_cents
+	cash_cents += amount_cents
+	credit_score = maxi(500, credit_score - 12)
+	cash_changed.emit(cash_cents, amount_cents, "Business Loan Disbursed")
+	return true
+
+func repay_loan(amount_cents: int) -> bool:
+	var pay: int = mini(amount_cents, loan_balance_cents)
+	if pay <= 0 or cash_cents < pay:
+		return false
+	cash_cents -= pay
+	loan_balance_cents -= pay
+	credit_score = mini(850, credit_score + 10)
+	cash_changed.emit(cash_cents, -pay, "Loan Repayment")
+	return true
+
+func hire_worker(biz_id: String, role: String = "Stocker") -> bool:
+	if not owned_businesses.has(biz_id):
+		return false
+	var st: Dictionary = owned_businesses[biz_id]
+	var workers: Array = st.get("workers", [])
+	var max_w: int = int(st.get("tier", 1)) * 3
+	if workers.size() >= max_w:
+		return false
+	var hire_cost: int = 85000
+	if not spend_cash(hire_cost, "Hire %s (%s)" % [role, biz_id]):
+		return false
+	workers.append({"name": "%s #%d" % [role, workers.size() + 1], "role": role, "level": 1, "shift": "Day"})
+	st["workers"] = workers
+	business_changed.emit(biz_id)
+	return true
+
+func upgrade_worker(biz_id: String, worker_idx: int) -> bool:
+	if not owned_businesses.has(biz_id):
+		return false
+	var workers: Array = owned_businesses[biz_id].get("workers", [])
+	if worker_idx < 0 or worker_idx >= workers.size():
+		return false
+	var w: Dictionary = workers[worker_idx]
+	var lvl: int = int(w.get("level", 1))
+	if lvl >= 5:
+		return false
+	var cost: int = 65000 * lvl
+	if not spend_cash(cost, "Train %s to Lv.%d" % [w.get("name", "Staff"), lvl + 1]):
+		return false
+	w["level"] = lvl + 1
+	business_changed.emit(biz_id)
+	return true
+
+func fire_worker(biz_id: String, worker_idx: int) -> bool:
+	if not owned_businesses.has(biz_id):
+		return false
+	var workers: Array = owned_businesses[biz_id].get("workers", [])
+	if worker_idx < 0 or worker_idx >= workers.size():
+		return false
+	workers.remove_at(worker_idx)
+	business_changed.emit(biz_id)
+	return true
+
+func unlock_vehicle(veh_id: String) -> bool:
+	if owned_vehicles.has(veh_id):
+		active_vehicle_id = veh_id
+		return true
+	for v in VEHICLE_CATALOG:
+		if v["id"] == veh_id:
+			if not spend_cash(int(v["cost_cents"]), "Buy " + str(v["name"])):
+				return false
+			owned_vehicles.append(veh_id)
+			active_vehicle_id = veh_id
+			vehicle_unlocked.emit(veh_id)
+			return true
+	return false
+
+func get_vehicle_entry(veh_id: String) -> Dictionary:
+	for v in VEHICLE_CATALOG:
+		if v["id"] == veh_id:
+			return v
+	return VEHICLE_CATALOG[0]
+
 func format_money(cents: int) -> String:
 	var neg: bool = cents < 0
 	var abs_c: int = abs(cents)
@@ -94,6 +198,7 @@ func unlock_business(biz_id: String) -> bool:
 		"workers": []
 	}
 	business_unlocked.emit(biz_id)
+	business_changed.emit(biz_id)
 	return true
 
 func serialize() -> Dictionary:
@@ -101,15 +206,23 @@ func serialize() -> Dictionary:
 		"cash_cents": cash_cents,
 		"total_revenue_cents": total_revenue_cents,
 		"total_expenses_cents": total_expenses_cents,
+		"loan_balance_cents": loan_balance_cents,
 		"credit_score": credit_score,
-		"owned_businesses": owned_businesses
+		"owned_businesses": owned_businesses,
+		"owned_vehicles": owned_vehicles,
+		"active_vehicle_id": active_vehicle_id
 	}
 
 func deserialize(data: Dictionary) -> void:
 	cash_cents = int(data.get("cash_cents", 850000))
 	total_revenue_cents = int(data.get("total_revenue_cents", 0))
 	total_expenses_cents = int(data.get("total_expenses_cents", 0))
+	loan_balance_cents = int(data.get("loan_balance_cents", 0))
 	credit_score = int(data.get("credit_score", 640))
 	var loaded: Variant = data.get("owned_businesses", {})
 	if typeof(loaded) == TYPE_DICTIONARY and not loaded.is_empty():
 		owned_businesses = loaded
+	var vehs: Variant = data.get("owned_vehicles", ["delivery_wagon"])
+	if typeof(vehs) == TYPE_ARRAY and not vehs.is_empty():
+		owned_vehicles = vehs
+	active_vehicle_id = str(data.get("active_vehicle_id", "delivery_wagon"))
