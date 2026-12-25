@@ -1,4 +1,4 @@
-name: Build Native Android APK (v12.0 Commercial 3D + 500+ MB)
+name: Build Native Android APK (v13.0 Commercial 3D + 500+ MB)
 
 on:
   push:
@@ -119,7 +119,7 @@ jobs:
 
           replacements = [
               (r'^version/code=.*$', f'version/code={run_num}'),
-              (r'^version/name=.*$', 'version/name="12.0.0"'),
+              (r'^version/name=.*$', 'version/name="13.0.0"'),
               (r'^include_filter=.*$', 'include_filter="*.json"'),
               (r'^keystore/debug=.*$', f'keystore/debug="{ks}"'),
               (r'^keystore/release=.*$', f'keystore/release="{ks}"'),
@@ -154,7 +154,7 @@ jobs:
           APK_BYTES=$(stat -c%s build/EmpireSim3D.apk)
           APK_MB=$((APK_BYTES / 1024 / 1024))
           MIN_MB="${{ inputs.min_apk_mb || '500' }}"
-          echo "Compiled & Signed v12.0 APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
+          echo "Compiled & Signed v13.0 APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
           if [ "$APK_MB" -lt "$MIN_MB" ]; then
             echo "ERROR: APK size ${APK_MB} MB is below required minimum ${MIN_MB} MB!"
             exit 1
@@ -164,13 +164,13 @@ jobs:
             exit 1
           fi
 
-      - name: Publish Signed v12.0 APK to GitHub Releases
+      - name: Publish Signed v13.0 APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v12.0.${{ github.run_number }}"
-          name: "Empire Sim 3D v12.0.${{ github.run_number }} (Commercial 3D + Physics + 60 FPS Mobile)"
+          tag_name: "v13.0.${{ github.run_number }}"
+          name: "Empire Sim 3D v13.0.${{ github.run_number }} (Commercial 3D + Physics + 60 FPS Mobile)"
           body: |
-            v12.0 Commercial 3D Overhaul & Locked 60 FPS Mobile Release:
+            v13.0 Commercial 3D Overhaul & Locked 60 FPS Mobile Release:
             - Sculpted CC0 3D Storefront, Checkouts, Fridges, Produce Island, 3D Prize Wheel, Arcade Cabinet, Dumpster Basketball & Streetscape (zero prototype BoxMesh cubes)
             - Real Physics & Store Science (RigidBody3D crates, Newton cooling/power kWh, Q10 spoilage, elasticity demand, door sign, light switch, stamina)
             - Arcade & Entertainment Loop (Shoplifter Chase + Crate KO, Dumpster Hoop Trick Shots, VIP Critic Rush, Drivable Delivery Van + Nitro + Stunt Ramp, Shady Broker Haggling, Procedural SFX)

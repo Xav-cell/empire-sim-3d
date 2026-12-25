@@ -1,19 +1,15 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=9 format=3]
 
-[ext_resource type="Script" path="res://scripts/world/biome_chunk_streamer.gd" id="1_streamer"]
-[ext_resource type="Script" path="res://scripts/player/mobile_fps_controller.gd" id="2_player"]
-[ext_resource type="Script" path="res://scripts/businesses/supermarket_walkin.gd" id="3_walkin"]
-[ext_resource type="Script" path="res://scripts/ui/mobile_hud.gd" id="4_hud"]
-[ext_resource type="Script" path="res://scripts/world/road_traffic_system.gd" id="5_traffic"]
-[ext_resource type="Script" path="res://scripts/world/sky_weather_controller.gd" id="6_sky"]
-[ext_resource type="Script" path="res://scripts/systems/npc_crowd_director.gd" id="7_crowd"]
-[ext_resource type="Script" path="res://scripts/world/empire_world_bootstrap.gd" id="8_boot"]
+[ext_resource type="Script" path="res://scripts/world/city_block_builder.gd" id="1_city"]
+[ext_resource type="Script" path="res://scripts/store/supermarket_core.gd" id="2_store"]
+[ext_resource type="Script" path="res://scripts/player/fps_mobile_player.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="4_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
-sky_top_color = Color(0.22, 0.44, 0.78, 1)
-sky_horizon_color = Color(0.68, 0.79, 0.90, 1)
-ground_bottom_color = Color(0.18, 0.19, 0.21, 1)
-ground_horizon_color = Color(0.56, 0.62, 0.68, 1)
+sky_top_color = Color(0.20, 0.48, 0.84, 1)
+sky_horizon_color = Color(0.72, 0.83, 0.94, 1)
+ground_bottom_color = Color(0.24, 0.26, 0.28, 1)
+ground_horizon_color = Color(0.62, 0.68, 0.74, 1)
 
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("ProceduralSkyMaterial_1")
@@ -22,25 +18,20 @@ sky_material = SubResource("ProceduralSkyMaterial_1")
 background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 2
-ambient_light_color = Color(0.43, 0.50, 0.59, 1)
-ambient_light_energy = 0.28
+ambient_light_color = Color(0.58, 0.64, 0.72, 1)
+ambient_light_energy = 0.42
 tonemap_mode = 3
-tonemap_exposure = 0.96
-tonemap_white = 4.5
+tonemap_exposure = 0.94
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.76, 0.83, 0.90, 1)
-fog_density = 0.35
-fog_sky_affect = 0.15
-fog_depth_begin = 32.0
-fog_depth_end = 150.0
-adjustment_enabled = true
-adjustment_contrast = 1.08
-adjustment_saturation = 1.12
+fog_light_color = Color(0.74, 0.82, 0.90, 1)
+fog_density = 0.22
+fog_depth_begin = 38.0
+fog_depth_end = 110.0
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
-radius = 0.4
-height = 1.75
+radius = 0.36
+height = 1.72
 
 [node name="Main" type="Node3D"]
 
@@ -48,55 +39,38 @@ height = 1.75
 environment = SubResource("Environment_1")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 45, 0)
-light_color = Color(1, 0.95, 0.87, 1)
-light_energy = 1.15
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 40, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 0.98
 shadow_enabled = true
 directional_shadow_mode = 1
-directional_shadow_max_distance = 48.0
+directional_shadow_max_distance = 52.0
 
-[node name="SkyWeatherController" type="Node" parent="."]
-script = ExtResource("6_sky")
-sun_path = NodePath("../SunLight")
-world_env_path = NodePath("../WorldEnvironment")
+[node name="CityBlockBuilder" type="Node3D" parent="."]
+script = ExtResource("1_city")
 
-[node name="BiomeChunkStreamer" type="Node3D" parent="."]
-script = ExtResource("1_streamer")
-player_path = NodePath("../Player")
-active_radius = 1
+[node name="SupermarketCore" type="Node3D" parent="."]
+script = ExtResource("2_store")
 
-[node name="RoadTrafficSystem" type="Node3D" parent="."]
-script = ExtResource("5_traffic")
-
-[node name="NPCCrowdDirector" type="Node3D" parent="."]
-script = ExtResource("7_crowd")
-player_path = NodePath("../Player")
-
-[node name="WalkInSupermarket" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14)
-script = ExtResource("3_walkin")
-
-[node name="EmpireWorldBootstrap" type="Node3D" parent="."]
-script = ExtResource("8_boot")
-player_path = NodePath("../Player")
-streamer_path = NodePath("../BiomeChunkStreamer")
-sky_controller_path = NodePath("../SkyWeatherController")
+[node name="TitleCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 5.2, 8.5)
+fov = 68.0
+far = 180.0
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 4)
-script = ExtResource("2_player")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.15, 2.2)
+script = ExtResource("3_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 shape = SubResource("CapsuleShape3D_1")
 
 [node name="Camera3D" type="Camera3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
-fov = 74.0
-far = 280.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+fov = 72.0
+far = 160.0
 
-[node name="MobileHUD" type="CanvasLayer" parent="."]
+[node name="GameHUD" type="CanvasLayer" parent="."]
 script = ExtResource("4_hud")
 player_path = NodePath("../Player")
-streamer_path = NodePath("../BiomeChunkStreamer")
-walkin_market_path = NodePath("../WalkInSupermarket")
-bootstrap_path = NodePath("../EmpireWorldBootstrap")
+store_path = NodePath("../SupermarketCore")
+title_cam_path = NodePath("../TitleCamera")

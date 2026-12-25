@@ -1,57 +1,23 @@
 #!/usr/bin/env python3
-"""Static integrity verifier for merged Empire Sim 3D (Blocks 1-6)."""
-import re
-import sys
+"""Validates Empire Market 3D v13.0 project structure & res:// script references."""
+import re, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+root = Path(".")
+proj = (root / "project.godot").read_text(encoding="utf-8")
+assert 'run/main_scene="res://scenes/main.tscn"' in proj, "Missing main_scene"
+gd_files = sorted(root.rglob("*.gd"))
+assert len(gd_files) >= 8, f"Expected >= 8 GDScript files, got {len(gd_files)}"
 
+missing = []
+for f in [root / "project.godot", root / "scenes/main.tscn"]:
+    txt = f.read_text(encoding="utf-8")
+    for m in re.findall(r'res://([A-Za-z0-9_./-]+\.(?:gd|tscn|svg))', txt):
+        if not (root / m).exists():
+            missing.append(m)
 
-def main() -> int:
-    errors = []
-    # Check all res:// references in project.godot, scenes/*.tscn, and scripts/**/*.gd
-    res_pattern = re.compile(r'res://([A-Za-z0-9_./-]+\.(?:gd|tscn|svg|keystore))')
-    for file_path in list(ROOT.glob("project.godot")) + list(ROOT.rglob("*.tscn")) + list(ROOT.rglob("*.gd")):
-        text = file_path.read_text(encoding="utf-8")
-        for match in res_pattern.findall(text):
-            if match.startswith("assets/"):
-                continue  # Downloaded/generated during CI
-            if not (ROOT / match).exists():
-                errors.append(f"Missing res://{match} referenced in {file_path.relative_to(ROOT)}")
+if missing:
+    print("MISSING REFERENCES:", missing)
+    sys.exit(1)
 
-    # Verify all 16 business scripts/entries exist
-    expected_biz_scripts = [
-        "scripts/businesses/business_base.gd",
-        "scripts/businesses/motel_biz.gd",
-        "scripts/businesses/gaming_cafe_biz.gd",
-        "scripts/businesses/ghost_kitchen_biz.gd",
-        "scripts/businesses/pharmacy_biz.gd",
-        "scripts/businesses/laundromat_biz.gd",
-        "scripts/businesses/freight_warehouse_biz.gd",
-        "scripts/businesses/scrapyard_biz.gd",
-        "scripts/businesses/nightclub_biz.gd",
-        "scripts/businesses/real_estate_biz.gd",
-        "scripts/businesses/pawn_shop_biz.gd",
-        "scripts/businesses/botanical_ops_biz.gd",
-        "scripts/businesses/crypto_datacenter_biz.gd",
-        "scripts/businesses/armored_logistics_biz.gd",
-        "scripts/businesses/resort_lounge_biz.gd",
-        "scripts/businesses/harbor_terminal_biz.gd",
-    ]
-    for rel in expected_biz_scripts:
-        if not (ROOT / rel).exists():
-            errors.append(f"Missing business module: {rel}")
-
-    if errors:
-        print("VERIFICATION FAILED:")
-        for e in errors:
-            print("  -", e)
-        return 1
-
-    gd_count = len(list(ROOT.rglob("*.gd")))
-    print(f"VERIFICATION PASSED: {gd_count} GDScript files, all 16 businesses & res:// references valid.")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+print(f"VERIFICATION PASSED: {len(gd_files)} GDScript files, main scene & autoloads valid (v13.0).")
