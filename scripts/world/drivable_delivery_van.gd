@@ -46,7 +46,7 @@ func _ready() -> void:
 
 	# Overhead glowing prompt label
 	var lbl := Label3D.new()
-	lbl.text = "🚐 EMPIRE VAN • DRIVE"
+	lbl.text = ""
 	lbl.position = Vector3(0.0, 2.55, 0.0)
 	lbl.font_size = 32
 	lbl.pixel_size = 0.0045
@@ -59,10 +59,10 @@ func _ready() -> void:
 	_flame_mesh = MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.02
-	cone.bottom_radius = 0.24
-	cone.height = 1.25
+	cone.bottom_radius = 0.11
+	cone.height = 0.45
 	_flame_mesh.mesh = cone
-	_flame_mesh.position = Vector3(0.0, 0.45, 2.55)
+	_flame_mesh.position = Vector3(0.45, 0.34, 2.35)
 	_flame_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.15, 0.85, 1.0)

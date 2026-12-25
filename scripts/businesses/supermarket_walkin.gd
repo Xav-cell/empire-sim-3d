@@ -122,6 +122,23 @@ func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, with_col
 	return mi
 
 
+
+func _spawn_prop(parent: Node3D, res_path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> Node3D:
+	if not ResourceLoader.exists(res_path):
+		return null
+	var ps: PackedScene = load(res_path) as PackedScene
+	if ps == null:
+		return null
+	var inst: Node3D = ps.instantiate() as Node3D
+	if inst == null:
+		return null
+	inst.position = pos
+	inst.rotation_degrees = rot_deg
+	inst.scale = scl
+	parent.add_child(inst)
+	return inst
+
+
 func _build_architecture() -> void:
 	# Warm honey-oak wood plank floor (Supermarket Simulator style)
 	var floor_mat := _make_mat(Color(0.64, 0.44, 0.24), 0.56)
@@ -375,33 +392,50 @@ func _pop_product_from_shelf(idx: int) -> bool:
 
 
 func _build_beverage_coolers() -> void:
-	# 2 Upright Glass-Door Refrigerated Coolers along back-right wall
-	var mat_frame := _make_mat(Color(0.18, 0.22, 0.28), 0.42, 0.3)
-	var mat_inner := _make_mat(Color(0.84, 0.94, 0.98), 0.35, 0.0, 0.38)
-	var mat_glass := StandardMaterial3D.new()
-	mat_glass.albedo_color = Color(0.75, 0.92, 1.0, 0.24)
-	mat_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat_glass.roughness = 0.06
+	# 1) Real sculpted 3D Commercial Refrigerators along back-right wall
+	var fridges := [
+		["res://assets/kits/restaurant/fridge_A_decorated.gltf", Vector3(3.1, 0.0, -6.4), Vector3(0.0, 0.0, 0.0), Vector3(1.25, 1.25, 1.25)],
+		["res://assets/kits/restaurant/fridge_B.gltf", Vector3(4.9, 0.0, -6.4), Vector3(0.0, 0.0, 0.0), Vector3(1.25, 1.25, 1.25)],
+		["res://assets/kits/restaurant/fridge_A_decorated.gltf", Vector3(6.6, 0.0, -6.4), Vector3(0.0, 0.0, 0.0), Vector3(1.25, 1.25, 1.25)],
+	]
+	for fr in fridges:
+		_spawn_prop(self, str(fr[0]), fr[1] as Vector3, fr[2] as Vector3, fr[3] as Vector3)
 
-	var drink_cols := [Color(0.88, 0.16, 0.18), Color(0.18, 0.72, 0.32), Color(0.96, 0.58, 0.12), Color(0.16, 0.54, 0.92)]
-	for ci in range(2):
-		var cooler := Node3D.new()
-		cooler.position = Vector3(3.6 + float(ci) * 2.1, 0.0, -6.5)
-		add_child(cooler)
-		_add_box(cooler, Vector3(1.85, 2.35, 0.92), Vector3(0.0, 1.18, 0.0), mat_frame, true)
-		_add_box(cooler, Vector3(1.64, 1.92, 0.08), Vector3(0.0, 1.24, -0.32), mat_inner)
-		_add_box(cooler, Vector3(1.66, 1.92, 0.04), Vector3(0.0, 1.24, 0.45), mat_glass)
-		# Stocked cold drink bottles on 3 illuminated cooler shelves
-		for ry in [0.58, 1.16, 1.72]:
-			_add_box(cooler, Vector3(1.62, 0.04, 0.65), Vector3(0.0, ry, 0.05), mat_frame)
-			for bi in range(5):
-				var bmat := _make_mat(drink_cols[(ci * 3 + bi) % drink_cols.size()], 0.28)
-				_add_box(cooler, Vector3(0.12, 0.28, 0.12), Vector3(-0.56 + float(bi) * 0.28, ry + 0.16, 0.10), bmat)
+	# 2) Fresh Produce & Bakery Display Island (real sculpted 3D table + produce crates!)
+	_spawn_prop(self, "res://assets/kits/restaurant/kitchentable_A_large.gltf", Vector3(-3.8, 0.0, 2.2), Vector3(0.0, 90.0, 0.0), Vector3(1.2, 1.0, 1.2))
+	_spawn_prop(self, "res://assets/kits/restaurant/crate_tomatoes.gltf", Vector3(-4.0, 0.92, 1.55), Vector3(0.0, 12.0, 0.0), Vector3(0.50, 0.50, 0.50))
+	_spawn_prop(self, "res://assets/kits/restaurant/crate_carrots.gltf", Vector3(-4.0, 0.92, 2.25), Vector3(0.0, -8.0, 0.0), Vector3(0.50, 0.50, 0.50))
+	_spawn_prop(self, "res://assets/kits/restaurant/crate_lettuce.gltf", Vector3(-4.0, 0.92, 2.95), Vector3(0.0, 6.0, 0.0), Vector3(0.50, 0.50, 0.50))
+	_spawn_prop(self, "res://assets/kits/restaurant/crate_buns.gltf", Vector3(-3.45, 0.92, 1.90), Vector3(0.0, 0.0, 0.0), Vector3(0.48, 0.48, 0.48))
+
+	# 3) Interactive 3D Prize Wheel & Arcade Corner (left wall — tap HAND on wheel to spin!)
+	var wheel_body := StaticBody3D.new()
+	wheel_body.name = "PrizeWheel3D"
+	wheel_body.position = Vector3(-6.7, 0.0, 2.6)
+	wheel_body.add_to_group("interactable")
+	wheel_body.set_meta("interact_kind", "prize_wheel")
+	add_child(wheel_body)
+	var wcs := CollisionShape3D.new()
+	var wbx := BoxShape3D.new()
+	wbx.size = Vector3(1.2, 2.2, 1.2)
+	wcs.shape = wbx
+	wcs.position = Vector3(0.0, 1.1, 0.0)
+	wheel_body.add_child(wcs)
+	_spawn_prop(wheel_body, "res://assets/kits/props/carnival-prize-wheel.glb", Vector3.ZERO, Vector3(0.0, 90.0, 0.0), Vector3(2.15, 2.15, 2.15))
+
+	# Companion sculpted 3D retail arcade & capsule toy machines
+	_spawn_prop(self, "res://assets/kits/props/capsule-toy-machine.glb", Vector3(-6.8, 0.0, 0.4), Vector3(0.0, 90.0, 0.0), Vector3(1.85, 1.85, 1.85))
+	_spawn_prop(self, "res://assets/kits/props/arcade-cabinet.glb", Vector3(-6.8, 0.0, -1.4), Vector3(0.0, 90.0, 0.0), Vector3(1.95, 1.95, 1.95))
+
+	# Entrance Shopping Baskets + Self-Checkout Kiosk
+	_spawn_prop(self, "res://assets/kits/props/shopping-basket.glb", Vector3(-1.9, 0.0, 5.8), Vector3(0.0, 18.0, 0.0), Vector3(0.95, 0.95, 0.95))
+	_spawn_prop(self, "res://assets/kits/props/shopping-basket.glb", Vector3(-1.9, 0.24, 5.8), Vector3(0.0, 10.0, 0.0), Vector3(0.95, 0.95, 0.95))
+	_spawn_prop(self, "res://assets/kits/props/self-checkout-machine.glb", Vector3(6.8, 0.0, 2.8), Vector3(0.0, -90.0, 0.0), Vector3(1.15, 1.15, 1.15))
 
 
 func _build_checkout_lanes() -> void:
 	for lane_idx in range(2):
-		var lx: float = 4.8 if lane_idx == 0 else 1.8
+		var lx: float = 4.6 if lane_idx == 0 else 1.8
 		var counter := StaticBody3D.new()
 		counter.name = "CheckoutLane_%d" % (lane_idx + 1)
 		counter.position = Vector3(lx, 0.0, 2.8)
@@ -412,46 +446,22 @@ func _build_checkout_lanes() -> void:
 
 		var col := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
-		sh.size = Vector3(1.25, 1.0, 2.6)
+		sh.size = Vector3(1.35, 1.1, 2.5)
 		col.shape = sh
-		col.position = Vector3(0.0, 0.5, 0.0)
+		col.position = Vector3(0.0, 0.55, 0.0)
 		counter.add_child(col)
 
-		var mat_white := PBRMaterialBank.get_plaster_wall(Color(0.92, 0.93, 0.96))
-		var mat_belt := _make_mat(Color(0.12, 0.14, 0.17), 0.80)
-		var mat_screen := _make_mat(Color(0.12, 0.78, 0.52), 0.25, 0.0, 0.85)
-		var mat_trim := PBRMaterialBank.get_brushed_metal(Color(0.14, 0.58, 0.38), 0.35)
-
-		PBRMaterialBank.add_contact_shadow(counter, 0.82, 1.42, 0.052)
-		# Counter base + green trim + black conveyor belt
-		_add_box(counter, Vector3(1.18, 0.90, 2.45), Vector3(0.0, 0.45, 0.0), mat_white)
-		_add_box(counter, Vector3(1.22, 0.12, 2.48), Vector3(0.0, 0.86, 0.0), mat_trim)
-		_add_box(counter, Vector3(0.68, 0.04, 1.65), Vector3(-0.14, 0.93, -0.25), mat_belt)
-
-		# POS Monitor + Cash Drawer + Barcode Scanner
-		_add_box(counter, Vector3(0.46, 0.14, 0.38), Vector3(0.28, 0.98, 0.72), mat_belt)
-		_add_box(counter, Vector3(0.06, 0.26, 0.06), Vector3(0.28, 1.15, 0.72), mat_belt)
-		_add_box(counter, Vector3(0.42, 0.28, 0.05), Vector3(0.28, 1.32, 0.70), mat_belt)
-		_add_box(counter, Vector3(0.36, 0.22, 0.02), Vector3(0.28, 1.32, 0.73), mat_screen)
-
-		# Overhead Lane Number Sign
-		var lane_lbl := Label3D.new()
-		lane_lbl.text = "LANE %d  •  %s" % [lane_idx + 1, "CASHIER" if lane_idx == 0 else "OPEN"]
-		lane_lbl.position = Vector3(0.0, 2.32, 0.72)
-		lane_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lane_lbl.font_size = 28
-		lane_lbl.pixel_size = 0.0045
-		lane_lbl.modulate = Color(0.32, 0.96, 0.64) if lane_idx == 0 else Color(0.98, 0.84, 0.28)
-		lane_lbl.outline_size = 6
-		counter.add_child(lane_lbl)
+		PBRMaterialBank.add_contact_shadow(counter, 0.88, 1.45, 0.052)
+		var model := _spawn_prop(counter, "res://assets/kits/props/checkout-counter.glb", Vector3.ZERO, Vector3(0.0, 90.0, 0.0), Vector3(2.45, 2.40, 2.45))
+		if model == null:
+			_add_box(counter, Vector3(1.18, 0.90, 2.45), Vector3(0.0, 0.45, 0.0), PBRMaterialBank.get_plaster_wall(Color(0.92, 0.93, 0.96)))
 
 		if lane_idx == 1:
 			_belt_items_lane2 = Node3D.new()
-			_belt_items_lane2.position = Vector3(-0.14, 1.04, -0.15)
+			_belt_items_lane2.position = Vector3(-0.14, 1.02, -0.15)
 			counter.add_child(_belt_items_lane2)
-			# Place 2 visible grocery items on Lane 2 conveyor belt so checkout looks immediately ready
-			_add_box(_belt_items_lane2, Vector3(0.14, 0.22, 0.10), Vector3(0.0, 0.0, -0.28), _make_mat(Color(0.54, 0.16, 0.44), 0.4))
-			_add_box(_belt_items_lane2, Vector3(0.12, 0.20, 0.12), Vector3(0.06, 0.0, 0.12), _make_mat(Color(0.92, 0.95, 0.98), 0.4))
+			_spawn_prop(_belt_items_lane2, "res://assets/kits/props/cooking-oil-bottle.glb", Vector3(0.0, 0.0, -0.25), Vector3.ZERO, Vector3(0.55, 0.55, 0.55))
+			_spawn_prop(_belt_items_lane2, "res://assets/kits/props/iced-coffee-frappe.glb", Vector3(0.06, 0.0, 0.14), Vector3.ZERO, Vector3(0.55, 0.55, 0.55))
 
 
 func _build_storage_backroom() -> void:
@@ -503,15 +513,26 @@ func _build_outdoor_loading_bay() -> void:
 	bay_lbl.modulate = Color(0.96, 0.80, 0.18)
 	add_child(bay_lbl)
 
-	# Green Commercial Dumpster (to toss empty boxes)
+	# Real Sculpted 3D Commercial Dumpster + Real 3D Streetscape
 	var dump := StaticBody3D.new()
 	dump.name = "Dumpster"
 	dump.position = Vector3(6.6, 0.0, 10.4)
 	dump.add_to_group("interactable")
 	dump.set_meta("interact_kind", "dumpster")
 	add_child(dump)
-	_add_box(dump, Vector3(1.5, 1.15, 1.05), Vector3(0.0, 0.58, 0.0), _make_mat(Color(0.12, 0.42, 0.24), 0.62), true)
-	_add_box(dump, Vector3(1.56, 0.10, 1.10), Vector3(0.0, 1.20, 0.0), _make_mat(Color(0.10, 0.12, 0.14), 0.55))
+	var dcol := CollisionShape3D.new()
+	var dbx := BoxShape3D.new()
+	dbx.size = Vector3(1.6, 1.2, 1.2)
+	dcol.shape = dbx
+	dcol.position = Vector3(0.0, 0.6, 0.0)
+	dump.add_child(dcol)
+	_spawn_prop(dump, "res://assets/kits/city/dumpster.gltf", Vector3.ZERO, Vector3(0.0, 180.0, 0.0), Vector3(1.15, 1.15, 1.15))
+	_spawn_prop(self, "res://assets/kits/props/basketball-arcade-machine.glb", Vector3(8.5, 0.0, 9.8), Vector3(0.0, -25.0, 0.0), Vector3(1.25, 1.25, 1.25))
+	_spawn_prop(self, "res://assets/kits/props/hot-dog-stand.glb", Vector3(-9.2, 0.0, 10.5), Vector3(0.0, 22.0, 0.0), Vector3(1.18, 1.18, 1.18))
+	_spawn_prop(self, "res://assets/kits/city/bench.gltf", Vector3(3.4, 0.0, 9.4), Vector3(0.0, 180.0, 0.0), Vector3(1.1, 1.1, 1.1))
+	_spawn_prop(self, "res://assets/kits/city/streetlight.gltf", Vector3(9.6, 0.0, 11.4), Vector3(0.0, -90.0, 0.0), Vector3(1.2, 1.2, 1.2))
+	_spawn_prop(self, "res://assets/kits/city/bush.gltf", Vector3(-8.4, 0.0, 8.0), Vector3.ZERO, Vector3(1.2, 1.2, 1.2))
+	_spawn_prop(self, "res://assets/kits/city/bush.gltf", Vector3(8.2, 0.0, 8.0), Vector3.ZERO, Vector3(1.2, 1.2, 1.2))
 
 	# --- v9.0 ENTERTAINMENT PROPS: Dumpster Basketball Hoop + Security Alarm Beacon ---
 	# 1) Dumpster Trick-Shot Basketball Hoop (throw RigidBody3D crates for +$25 SWISH!)
@@ -526,7 +547,7 @@ func _build_outdoor_loading_bay() -> void:
 	_add_box(dump, Vector3(0.05, 0.05, 0.52), Vector3(-0.28, 2.22, -0.26), rim_mat)
 	_add_box(dump, Vector3(0.05, 0.05, 0.52), Vector3(0.28, 2.22, -0.26), rim_mat)
 	var hoop_lbl := Label3D.new()
-	hoop_lbl.text = "🏀 TRICK SHOT +$25"
+	hoop_lbl.text = ""
 	hoop_lbl.position = Vector3(0.0, 3.16, -0.50)
 	hoop_lbl.font_size = 30
 	hoop_lbl.pixel_size = 0.0045
@@ -559,10 +580,16 @@ func _build_outdoor_loading_bay() -> void:
 	ramp.name = "StreetStuntRamp"
 	ramp.position = Vector3(8.5, 0.0, 14.5)
 	add_child(ramp)
-	var ramp_mesh := _add_box(ramp, Vector3(4.8, 0.28, 3.6), Vector3(0.0, 0.65, 0.0), _make_mat(Color(0.96, 0.56, 0.08), 0.45, 0.1, 0.25), true)
-	ramp_mesh.rotation_degrees = Vector3(0.0, 0.0, 16.0)
+	var ramp_col := CollisionShape3D.new()
+	var rbx := BoxShape3D.new()
+	rbx.size = Vector3(4.6, 0.35, 3.6)
+	ramp_col.shape = rbx
+	ramp_col.position = Vector3(0.0, 0.55, 0.0)
+	ramp_col.rotation_degrees = Vector3(0.0, 0.0, 15.0)
+	ramp.add_child(ramp_col)
+	_spawn_prop(ramp, "res://assets/kits/props/skateboard-pyramid-ramp.glb", Vector3(0.0, -0.35, 0.0), Vector3(0.0, 90.0, 0.0), Vector3(2.2, 1.35, 2.0))
 	var rlbl := Label3D.new()
-	rlbl.text = "🏁 STUNT RAMP +$50"
+	rlbl.text = ""
 	rlbl.position = Vector3(0.0, 2.35, 0.0)
 	rlbl.font_size = 34
 	rlbl.pixel_size = 0.005
@@ -576,7 +603,7 @@ func _build_outdoor_loading_bay() -> void:
 	broker.name = "ShadyBroker"
 	broker.position = Vector3(-7.6, 0.0, 8.8)
 	broker.rotation_degrees = Vector3(0.0, 35.0, 0.0)
-	broker.set_emote("🕶️ SHADY BROKER • HAGGLE!", Color(1.0, 0.82, 0.22))
+	broker.set_emote("HAGGLE", Color(1.0, 0.82, 0.22))
 	add_child(broker)
 	var bsb := StaticBody3D.new()
 	bsb.add_to_group("interactable")
@@ -627,7 +654,7 @@ func _spawn_customer(immediate: bool = false, preset_idx: int = 0) -> void:
 			# Already standing at Lane 2 waiting for Player checkout!
 			rig.position = Vector3(1.0, 0.0, 3.15)
 			rig.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-			rig.set_emote("READY TO PAY", Color(0.98, 0.86, 0.24))
+			rig.set_emote("READY", Color(0.98, 0.86, 0.24))
 			state = "at_lane2"
 		elif preset_idx == 2:
 			rig.position = shelf_pos + Vector3(0.3, 0.0, 0.2)
@@ -800,7 +827,7 @@ func _update_customers(delta: float) -> void:
 					c["timer"] = 3.2
 				else:
 					c["state"] = "at_lane2"
-					rig.set_emote("READY TO PAY", Color(0.98, 0.86, 0.24))
+					rig.set_emote("READY", Color(0.98, 0.86, 0.24))
 					if not _lane2_queue.has(c):
 						_lane2_queue.append(c)
 		elif st == "at_lane1":
@@ -979,6 +1006,13 @@ func interact_with(target: Node, player: Node) -> String:
 		if delivery_van != null:
 			return delivery_van.enter_vehicle(player)
 		return "Van unavailable."
+	elif kind == "prize_wheel":
+		if entertainment != null:
+			var sr: Dictionary = entertainment.spin_mystery_wheel(self)
+			if sfx != null:
+				sfx.play_sfx("combo")
+			return str(sr.get("title", "Spun Prize Wheel!"))
+		return "Prize Wheel"
 	elif kind == "shady_broker":
 		open_haggle_requested.emit()
 		return "Haggling with Shady Broker..."

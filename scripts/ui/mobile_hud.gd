@@ -433,7 +433,9 @@ func _build_hud() -> void:
 	sl.anchor_top = 1.0
 	sl.anchor_bottom = 1.0
 	sl.offset_left = 40.0
+	sl.offset_right = 124.0
 	sl.offset_top = -114.0
+	sl.offset_bottom = -30.0
 	sl.button_down.connect(func():
 		if _active_vehicle != null:
 			_active_vehicle.steer_input = 1.0
@@ -448,7 +450,9 @@ func _build_hud() -> void:
 	sr.anchor_top = 1.0
 	sr.anchor_bottom = 1.0
 	sr.offset_left = 144.0
+	sr.offset_right = 228.0
 	sr.offset_top = -114.0
+	sr.offset_bottom = -30.0
 	sr.button_down.connect(func():
 		if _active_vehicle != null:
 			_active_vehicle.steer_input = -1.0
@@ -465,7 +469,9 @@ func _build_hud() -> void:
 	gas.anchor_top = 1.0
 	gas.anchor_bottom = 1.0
 	gas.offset_left = -124.0
+	gas.offset_right = -36.0
 	gas.offset_top = -124.0
+	gas.offset_bottom = -36.0
 	gas.button_down.connect(func():
 		if _active_vehicle != null:
 			_active_vehicle.throttle_input = 1.0
@@ -482,7 +488,9 @@ func _build_hud() -> void:
 	brk.anchor_top = 1.0
 	brk.anchor_bottom = 1.0
 	brk.offset_left = -220.0
+	brk.offset_right = -144.0
 	brk.offset_top = -112.0
+	brk.offset_bottom = -36.0
 	brk.button_down.connect(func():
 		if _active_vehicle != null:
 			_active_vehicle.throttle_input = -0.65
@@ -498,8 +506,10 @@ func _build_hud() -> void:
 	nitro_btn.anchor_right = 1.0
 	nitro_btn.anchor_top = 1.0
 	nitro_btn.anchor_bottom = 1.0
-	nitro_btn.offset_left = -124.0
+	nitro_btn.offset_left = -116.0
+	nitro_btn.offset_right = -44.0
 	nitro_btn.offset_top = -212.0
+	nitro_btn.offset_bottom = -140.0
 	nitro_btn.button_down.connect(func():
 		if _active_vehicle != null and _active_vehicle.has_method("trigger_nitro"):
 			_active_vehicle.trigger_nitro(true)
@@ -531,8 +541,10 @@ func _build_hud() -> void:
 	ex_b.anchor_right = 1.0
 	ex_b.anchor_top = 1.0
 	ex_b.anchor_bottom = 1.0
-	ex_b.offset_left = -98.0
-	ex_b.offset_top = -216.0
+	ex_b.offset_left = -216.0
+	ex_b.offset_right = -148.0
+	ex_b.offset_top = -202.0
+	ex_b.offset_bottom = -134.0
 	ex_b.pressed.connect(func():
 		if _active_vehicle != null:
 			_active_vehicle.exit_vehicle()
