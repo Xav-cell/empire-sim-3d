@@ -1,4 +1,4 @@
-name: Build Native Android APK (v4.0 Real 3D Graphics + 500+ MB)
+name: Build Native Android APK (v12.0 Commercial 3D + 500+ MB)
 
 on:
   push:
@@ -60,14 +60,14 @@ jobs:
           mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}/
           rm -rf /tmp/templates.tpz /tmp/tpl_extract
 
-      - name: Cache Real CC0 3D GLB Kits (KayKit + Kenney)
+      - name: Cache Real CC0 3D GLB Kits (KayKit + Kenney + Mint Props)
         id: cache-kits
         uses: actions/cache@v4
         with:
           path: assets/kits
-          key: empiresim-3d-kits-v2
+          key: empiresim-3d-kits-v3
 
-      - name: Fetch Real CC0 3D Model Kits (Buildings, Cars, Characters, Shelves, Food)
+      - name: Fetch Real CC0 3D Model Kits (Buildings, Cars, Characters, Shelves, Food, Props)
         if: steps.cache-kits.outputs.cache-hit != 'true'
         run: |
           python3 scripts/fetch_3d_kits.py
@@ -107,13 +107,34 @@ jobs:
 
       - name: Configure export_presets.cfg for CI release signing
         run: |
-          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i 's|^version/name=.*|version/name="2.0.0"|' export_presets.cfg
-          sed -i 's|^include_filter=.*|include_filter="*.json"|' export_presets.cfg
-          sed -i "s|^keystore/debug=.*|keystore/debug="${GITHUB_WORKSPACE}/android/dev.keystore"|" export_presets.cfg
-          sed -i "s|^keystore/release=.*|keystore/release="${GITHUB_WORKSPACE}/android/dev.keystore"|" export_presets.cfg
-          sed -i 's|^gradle_build/min_sdk=.*|gradle_build/min_sdk=""|' export_presets.cfg
-          sed -i 's|^gradle_build/target_sdk=.*|gradle_build/target_sdk=""|' export_presets.cfg
+          python3 - <<'PYEOF'
+          import os, re
+          from pathlib import Path
+
+          p = Path("export_presets.cfg")
+          txt = p.read_text(encoding="utf-8")
+          ws = os.environ["GITHUB_WORKSPACE"].replace("\\", "/")
+          run_num = os.environ["GITHUB_RUN_NUMBER"]
+          ks = f"{ws}/android/dev.keystore"
+
+          replacements = [
+              (r'^version/code=.*$', f'version/code={run_num}'),
+              (r'^version/name=.*$', 'version/name="12.0.0"'),
+              (r'^include_filter=.*$', 'include_filter="*.json"'),
+              (r'^keystore/debug=.*$', f'keystore/debug="{ks}"'),
+              (r'^keystore/release=.*$', f'keystore/release="{ks}"'),
+              (r'^gradle_build/min_sdk=.*$', 'gradle_build/min_sdk=""'),
+              (r'^gradle_build/target_sdk=.*$', 'gradle_build/target_sdk=""'),
+          ]
+          for pat, rep in replacements:
+              txt = re.sub(pat, rep, txt, flags=re.MULTILINE)
+          p.write_text(txt, encoding="utf-8")
+
+          for line in txt.splitlines():
+              if any(line.startswith(k) for k in ("version/", "include_filter=", "keystore/", "gradle_build/")):
+                  print(" ", line)
+          assert f'keystore/debug="{ks}"' in txt and f'keystore/release="{ks}"' in txt
+          PYEOF
 
       - name: Import project resources & export arm64-v8a APK
         run: |
@@ -133,7 +154,7 @@ jobs:
           APK_BYTES=$(stat -c%s build/EmpireSim3D.apk)
           APK_MB=$((APK_BYTES / 1024 / 1024))
           MIN_MB="${{ inputs.min_apk_mb || '500' }}"
-          echo "Compiled & Signed v4.0 APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
+          echo "Compiled & Signed v12.0 APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
           if [ "$APK_MB" -lt "$MIN_MB" ]; then
             echo "ERROR: APK size ${APK_MB} MB is below required minimum ${MIN_MB} MB!"
             exit 1
@@ -143,15 +164,15 @@ jobs:
             exit 1
           fi
 
-      - name: Publish Signed v4.0 APK to GitHub Releases
+      - name: Publish Signed v12.0 APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v4.0.${{ github.run_number }}"
-          name: "Empire Sim 3D v4.0.${{ github.run_number }} (Real 3D Graphics & Walk-In Store)"
+          tag_name: "v12.0.${{ github.run_number }}"
+          name: "Empire Sim 3D v12.0.${{ github.run_number }} (Commercial 3D + Physics + 60 FPS Mobile)"
           body: |
-            v4.0 Visual & Gameplay Overhaul:
-            - Real CC0 3D KayKit City Buildings, Roads, Streetlamps, Cars & 3D Characters (zero cubes/capsules)
-            - Walk-In Glass Storefront Supermarket with physical crate carrying, 3D shelf stocking & customer checkout scanning
-            - Poly Haven 1K PBR materials + 1K HDRI PanoramaSky + ACES Filmic lighting
-            - Custom dark-glass mobile HUD with visible virtual joystick, dynamic crosshair & floating cash popups
+            v12.0 Commercial 3D Overhaul & Locked 60 FPS Mobile Release:
+            - Sculpted CC0 3D Storefront, Checkouts, Fridges, Produce Island, 3D Prize Wheel, Arcade Cabinet, Dumpster Basketball & Streetscape (zero prototype BoxMesh cubes)
+            - Real Physics & Store Science (RigidBody3D crates, Newton cooling/power kWh, Q10 spoilage, elasticity demand, door sign, light switch, stamina)
+            - Arcade & Entertainment Loop (Shoplifter Chase + Crate KO, Dumpster Hoop Trick Shots, VIP Critic Rush, Drivable Delivery Van + Nitro + Stunt Ramp, Shady Broker Haggling, Procedural SFX)
+            - Moto E32 60 FPS Optimization (Mali-G57 GLES3 adaptive scaler, hard crate/popup caps, mobile AF/physics tuning)
           files: build/EmpireSim3D.apk
